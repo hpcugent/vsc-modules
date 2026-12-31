@@ -125,6 +125,27 @@ class CacheTest(TestCase):
             '/def': ['cluster3'],
         })
 
+    def test_versionless_module(self):
+        """Lmod uses False and an empty canonical version for a bare name."""
+        files = {'jobcli': {'Version': False, 'canonical': ''}}
+        module = {'fileT': files, 'defaultT': {}}
+        spider = {'/modules': {'jobcli': module}}
+        paths = {'/modules': ['test']}
+        result = software_map(spider, paths)
+        self.assertEqual(result['jobcli'], {'': ['test'], '.default': {'test': ''}})
+        self.assertEqual(software_cluster_view(result)['test']['jobcli'], [''])
+
+        files['jobcli/1.0'] = {'Version': '1.0', 'canonical': '1.0'}
+        view = software_cluster_view(software_map(spider, paths))
+        self.assertEqual(view['test']['jobcli'], ['1.0', ''])
+
+    def test_version_mismatch(self):
+        """Keep validation of inconsistent versioned modules."""
+        files = {'jobcli/1.0': {'Version': '1.0', 'canonical': '2.0'}}
+        spider = {'/modules': {'jobcli': {'fileT': files, 'defaultT': {}}}}
+        with self.assertRaisesRegex(Exception, "Version != canonical"):
+            software_map(spider, {'/modules': ['test']})
+
     def test_make_json(self):
         """More or less the code from convert_lmod_cache_to_json"""
         cachefile = os.path.join(get_lmod_conf()['dir'], CACHEFILENAME)
