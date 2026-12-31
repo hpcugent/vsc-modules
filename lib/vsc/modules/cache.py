@@ -217,7 +217,8 @@ def sort_modulepaths(spiderT, mpmap):
 def sort_recent_versions(versions):
     """Sort versions using LooseVersion, most recent first"""
     try:
-        return sorted(versions, key=SoftwareVersion, reverse=True)
+        # A versionless module sorts after named versions.
+        return sorted(versions, key=lambda v: (bool(v), SoftwareVersion(v) if v else None), reverse=True)
     except TypeError:
         logging.exception("Failed to compare versions %s", versions)
         raise
@@ -239,9 +240,12 @@ def software_map(spiderT, mpmap):
                 version = fulldata["Version"]
                 # sanity check
                 txt = f"for modulepath {mpath} name {name} fullname {fullname}: {fulldata}"
+                # Lmod represents an unversioned module with a bare name and Version=false.
+                if version is False and fullname == name:
+                    version = ""
                 if version != fulldata["canonical"]:
                     log_and_raise("Version != canonical " + txt)
-                if fullname != f"{name}/{version}":
+                if fullname != (f"{name}/{version}" if version else name):
                     log_and_raise("fullname != name/version " + txt)
 
                 mpversions.append(version)
